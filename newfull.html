@@ -44,7 +44,8 @@ textarea { resize: vertical; overflow-y: auto; min-height: 50px; max-height: 200
 .btn-start { background: #1a73e8; }
 .btn-walkover { background: #fd7e14; }
 .btn-delete { background: #dc3545; max-width: 40px; }
-.list-header { font-size: 15px; font-weight: 900; padding: 5px 0; border-bottom: 2px solid #ddd; margin-bottom: 10px; color: #444; }
+.list-header { font-size: 15px; font-weight: 900; padding: 5px 0; border-bottom: 2px solid #ddd; margin-bottom: 10px; color: #444; display:flex; justify-content:space-between; align-items:center; }
+.btn-clear-list { background:#dc3545; color:white; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:bold; cursor:pointer; }
 
 .prize-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: #f8f9fa; padding: 12px; border-radius: 8px; border: 1px solid #ddd; }
 .prize-col input { font-size: 14px; padding: 8px; margin-bottom: 6px; }
@@ -163,7 +164,10 @@ textarea { resize: vertical; overflow-y: auto; min-height: 50px; max-height: 200
     <button class="btn-full btn-green" onclick="addNewMatch()" style="height:48px; min-height:48px; font-size:15px; margin-top:5px;">+ ADD MATCH TO LIST</button>
 </div>
 
-<div class="list-header">📋 SCHEDULED MATCHES LIST</div>
+<div class="list-header">
+    <span>📋 SCHEDULED MATCHES LIST</span>
+    <button class="btn-clear-list" onclick="clearMatchSchedule()">CLEAR ALL</button>
+</div>
 <div id="nextMatchContainer"></div>
 </div>
 </div>
@@ -281,9 +285,6 @@ function normalizeList(val) {
     if (typeof val === "object") {
         return Object.values(val).map(x => typeof x === "string" ? x.trim() : x).filter(x => x !== null && x !== undefined && String(x).trim() !== "");
     }
-    if (typeof val === "string") {
-        return val.split(/\n|,/).map(x => x.trim()).filter(Boolean);
-    }
     return [];
 }
 
@@ -342,7 +343,7 @@ function updateAllTickerDetails() {
         pzWt2: pzWt2,
         pzWtBest: pzWtBest
     }).then(() => {
-        alert("ਸਾਰੇ ਵੇਰਵੇ (ਪਿੰਡ, ਪ੍ਰੋਗਰਾਮ ਅਤੇ ਇਨਾਮ) ਸਫਲਤਾਪੂਰਵਕ ਅੱਪਡੇਟ ਹੋ ਗਏ ਹਨ!");
+        alert("ਸਾਰੇ ਵੇਰਵੇ ਸਫਲਤਾਪੂਰਵਕ ਅੱਪਡੇਟ ਹੋ ਗਏ ਹਨ!");
     }).catch((error) => {
         alert("ਅੱਪਡੇਟ ਕਰਨ ਵਿੱਚ ਗਲਤੀ ਆਈ: " + error.message);
     });
@@ -597,7 +598,17 @@ function deleteSpecificMatch(index) {
     syncMatchListToDB();
 }
 
+function clearMatchSchedule() {
+    nextMatches = [];
+    renderNextMatches();
+    db.update({ nextMatches: null, row5Txt: "", row5Txt_pa: "" });
+}
+
 function syncMatchListToDB() {
+    if (!Array.isArray(nextMatches) || nextMatches.length === 0) {
+        db.update({ nextMatches: null, row5Txt: "", row5Txt_pa: "" });
+        return;
+    }
     let tEn = ""; let tPa = "";
     nextMatches.forEach(m => {
         let prefix = ""; let main = m;
@@ -640,7 +651,7 @@ function clearAllTeams(){
         upcomingEvents = [];
         renderNextMatches();
         renderUpcomingEvents();
-        db.update({ allTeams:[], nextMatches:[], row5Txt:"", row5Txt_pa:"", upcomingEvents:[], scoreA:0, scoreB:0, nameA:"", nameA_pa:"", nameB:"", nameB_pa:"", resultText:"No Result Yet" });
+        db.update({ allTeams:[], nextMatches:null, row5Txt:"", row5Txt_pa:"", upcomingEvents:[], scoreA:0, scoreB:0, nameA:"", nameA_pa:"", nameB:"", nameB_pa:"", resultText:"No Result Yet" });
         document.querySelectorAll('input[type="text"], textarea, input[type="date"]').forEach(el => el.value = '');
     }
 }
