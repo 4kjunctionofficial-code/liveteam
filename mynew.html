@@ -32,9 +32,6 @@
             text-rendering: optimizeLegibility;
         }
 
-        /* =========================================================
-            SCOREBOARD (COMPACT HEIGHT + GOLD + ROYAL BLUE)
-        ========================================================= */
         #top-scoreboard-container {
             position: absolute;
             top: 30px;
@@ -139,9 +136,6 @@
             display: none;
         }
 
-        /* =========================================================
-            LOGO & WATERMARK (COMPACT STATIC LOGO - NO ANIMATION)
-        ========================================================= */
         #logo-container {
             position: absolute;
             top: 25px;
@@ -177,9 +171,6 @@
             pointer-events: none;
         }
 
-        /* =========================================================
-            IMAGE-STYLE SKEWED TICKER + GOLD TRACK + BLUE BAR & CLOCK
-        ========================================================= */
         #ticker-wrap {
             position: absolute;
             bottom: 0;
@@ -197,7 +188,6 @@
             pointer-events: none;
         }
 
-        /* Upper Tier: Row 1 Badge (Row 1 ONLY) + Row 2 Gold Track (Row 2 ONLY) */
         .upper-tier {
             position: relative;
             display: flex;
@@ -276,7 +266,6 @@
             letter-spacing: 0.5px;
         }
 
-        /* Lower Tier (Row 3): Match List + Row 3 / Contact + Right Corner Clock Time Box */
         .lower-tier {
             position: relative;
             z-index: 1;
@@ -305,7 +294,6 @@
             text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
         }
 
-        /* Row 3 Right Corner Clock Time Box */
         .clock-time-box {
             flex: 0 0 245px;
             height: 100%;
@@ -411,15 +399,12 @@
 
 <body>
 
-    <!-- STATIC LOGO -->
     <div id="logo-container" class="hidden">
         <img id="main-logo" src="" alt="Logo">
     </div>
 
-    <!-- WATERMARK -->
     <div id="single-wm">ਐੱਮ ਲਾਈਵ</div>
 
-    <!-- SCOREBOARD -->
     <div id="top-scoreboard-container">
         <div id="main-score-strip">
             <div class="score-a"><div class="unskew" id="sA">0</div></div>
@@ -433,9 +418,7 @@
         </div>
     </div>
 
-    <!-- BROADCAST TICKER -->
     <div id="ticker-wrap">
-        <!-- Upper Tier: Row 1 Badge (Row 1 ONLY) + Row 2 Gold Track (Row 2 ONLY) -->
         <div class="upper-tier">
             <div class="skewed-badge empty-badge" id="badge-box">
                 <div class="skewed-badge-unskew">
@@ -450,7 +433,6 @@
             </div>
         </div>
 
-        <!-- Lower Tier (Row 3): Match List + Row 3 / Contact + Right Corner Clock Time Box -->
         <div class="lower-tier">
             <div class="lower-content">
                 <div id="lower-ticker" class="anim-wrap"></div>
@@ -476,7 +458,6 @@
         window.addEventListener('load', autoResizeOverlay);
         autoResizeOverlay();
 
-        // Live Clock in Row 3 Right Corner
         function updateLiveClock() {
             const now = new Date();
             const clockEl = document.getElementById("live-clock-text");
@@ -603,10 +584,6 @@
             });
         }
 
-        // Scoreboard Team Name Resolver:
-        // - Only Punjabi provided -> always Punjabi
-        // - Only English provided -> always English
-        // - Both provided -> toggle between Punjabi and English
         function resolveTeamName(enVal, paVal, fallbackVal, showEn) {
             const en = hasValue(enVal) ? String(enVal).trim() : "";
             const pa = hasValue(paVal) ? String(paVal).trim() : "";
@@ -692,9 +669,7 @@
             const goldItems = [];
             const lowerItems = [];
 
-            // =====================================================
-            // ROW 1 (SKEWED BADGE): STRICTLY Row 1 ONLY (NO Row 2 data)
-            // =====================================================
+            // ROW 1: Row 1 ONLY
             const r1En = (data.row1Txt || data.programTxt || data.location || "").trim();
             const r1Pa = (data.row1Txt_pa || data.programTxt_pa || data.location_pa || r1En).trim();
 
@@ -711,9 +686,7 @@
                 badgeBox.classList.toggle("empty-badge", badgeItems.length === 0);
             }
 
-            // =====================================================
-            // ROW 2 (GOLD TRACK): STRICTLY Row 2 + Prize + Upcoming + Winner ONLY
-            // =====================================================
+            // ROW 2: Row 2 + Prize + Upcoming + Result ONLY
             if (hasValue(data.row2Txt) || hasValue(data.row2Txt_pa)) {
                 const r2En = String(data.row2Txt || data.row2Txt_pa).trim();
                 const r2Pa = String(data.row2Txt_pa || data.row2Txt).trim();
@@ -787,27 +760,6 @@
                 }
             });
 
-            const rawMatches = normalizeArray(data.nextMatches);
-            const winnersFromMatches = rawMatches.filter(m => /winner|ਵਿੰਨਰ|\(win\)/i.test(String(m)));
-            if (winnersFromMatches.length > 0) {
-                winnersFromMatches.forEach((m, idx) => {
-                    goldItems.push({
-                        id: "r2-winm:" + String(m).trim() + ":" + idx,
-                        pa: `🥇 ਵਿੰਨਰ: ${formatMatchString(m, idx, false)}`,
-                        en: `🥇 WINNER: ${formatMatchString(m, idx, true)}`
-                    });
-                });
-            } else if (hasValue(data.qualifiedTeams)) {
-                const qLines = String(data.qualifiedTeams).split("\n").map(s => s.trim()).filter(Boolean);
-                qLines.forEach((qLine, idx) => {
-                    goldItems.push({
-                        id: "r2-qual:" + qLine + ":" + idx,
-                        pa: `🥇 ਵਿੰਨਰ: ${translateToPunjabi(qLine)}`,
-                        en: `🥇 WINNER: ${qLine}`
-                    });
-                });
-            }
-
             if (hasValue(data.resultText) && String(data.resultText).trim() !== "No Result Yet") {
                 goldItems.push({
                     id: "r2-res:" + String(data.resultText).trim(),
@@ -821,35 +773,23 @@
                 goldTrackBox.classList.toggle("empty-track", goldItems.length === 0);
             }
 
-            // =====================================================
-            // ROW 3 (LOWER BLUE BAR): Match List (ONLY when present) + Row 3 / Contact
-            // =====================================================
+            // ROW 3: Scheduled Match List (ONLY when present) + Row 3 + Contact
+            const rawMatches = normalizeArray(data.nextMatches);
             const r3En = (data.row3Txt || "").trim();
             const r3Pa = (data.row3Txt_pa || r3En).trim();
             const contactText = hasValue(data.contactUs || data.row6Txt)
                 ? String(data.contactUs || data.row6Txt).trim()
                 : "MANPREET MUDKI • +91 8699640061 / 9115426711";
 
-            // Only render match list items if nextMatches actually has non-empty entries
-            if (rawMatches.length > 0) {
-                rawMatches.forEach((m, idx) => {
-                    const cleanMatch = String(m).trim();
-                    if (!cleanMatch) return;
-                    lowerItems.push({
-                        id: "r3-match:" + cleanMatch + ":" + idx,
-                        pa: `📋 ਮੈਚ: ${formatMatchString(cleanMatch, idx, false)}`,
-                        en: `📋 MATCH: ${formatMatchString(cleanMatch, idx, true)}`
-                    });
-                });
-            } else if (hasValue(data.row5Txt) || hasValue(data.row5Txt_pa)) {
-                const mRawPa = translateToPunjabi(data.row5Txt_pa || data.row5Txt);
-                const mRawEn = String(data.row5Txt || data.row5Txt_pa).trim();
+            rawMatches.forEach((m, idx) => {
+                const cleanMatch = String(m).trim();
+                if (!cleanMatch) return;
                 lowerItems.push({
-                    id: "r3-row5:" + (mRawEn || mRawPa),
-                    pa: `📋 ਮੈਚ ਲਿਸਟ: ${mRawPa}`,
-                    en: `📋 MATCH LIST: ${mRawEn}`
+                    id: "r3-match:" + cleanMatch + ":" + idx,
+                    pa: `📋 ਮੈਚ ਸ਼ਡਿਊਲ: ${formatMatchString(cleanMatch, idx, false)}`,
+                    en: `📋 MATCH SCHEDULE: ${formatMatchString(cleanMatch, idx, true)}`
                 });
-            }
+            });
 
             if (hasValue(r3En) || hasValue(r3Pa)) {
                 lowerItems.push({
@@ -880,8 +820,8 @@
 
             const prevItems = st.items;
             const prevItem = prevItems.length > 0 ? prevItems[st.cursor % prevItems.length] : null;
+            const prevWasMatch = prevItem && String(prevItem.id).startsWith("r3-match:");
 
-            // Replace items completely so deleted/cleared items never linger
             st.items = Array.isArray(newItems) ? newItems : [];
 
             if (st.items.length === 0) {
@@ -900,12 +840,16 @@
                 return;
             }
 
-            if (prevItem) {
+            // If active item was a scheduled match and it was deleted/cleared, jump immediately to item 0
+            if (prevWasMatch && !st.items.some(x => x.id === prevItem.id)) {
+                st.cursor = 0;
+                st.useEn = false;
+                st.activeKey = "";
+            } else if (prevItem) {
                 const idxById = st.items.findIndex(x => x.id === prevItem.id);
                 if (idxById !== -1) {
                     st.cursor = idxById;
                 } else {
-                    // Active item was removed/cleared: reset cursor cleanly to start of updated list
                     st.cursor = 0;
                     st.useEn = false;
                 }
