@@ -587,27 +587,48 @@
         }
 
         function normalizeArray(value) {
-            if (Array.isArray(value)) {
-                return value.filter(item => {
-                    if (item === null || item === undefined) return false;
-                    if (typeof item === "string") return item.trim() !== "";
-                    if (typeof item === "object") {
-                        return Object.values(item).some(v => v !== null && v !== undefined && String(v).trim() !== "");
-                    }
-                    return false;
-                });
+            if (!value) return [];
+            const list = Array.isArray(value)
+                ? value
+                : (typeof value === "object" ? Object.values(value) : []);
+
+            return list.filter(item => {
+                if (item === null || item === undefined) return false;
+                if (typeof item === "string") return item.trim() !== "";
+                if (typeof item === "number") return !Number.isNaN(item);
+                if (typeof item === "object") {
+                    return Object.values(item).some(v => v !== null && v !== undefined && String(v).trim() !== "");
+                }
+                return false;
+            });
+        }
+
+        // Scoreboard Team Name Resolver:
+        // - Only Punjabi provided -> always Punjabi
+        // - Only English provided -> always English
+        // - Both provided -> toggle between Punjabi and English
+        function resolveTeamName(enVal, paVal, fallbackVal, showEn) {
+            const en = hasValue(enVal) ? String(enVal).trim() : "";
+            const pa = hasValue(paVal) ? String(paVal).trim() : "";
+
+            if (en && pa) {
+                return showEn ? en : pa;
             }
-            if (value && typeof value === "object") {
-                return Object.values(value).filter(item => {
-                    if (item === null || item === undefined) return false;
-                    if (typeof item === "string") return item.trim() !== "";
-                    if (typeof item === "object") {
-                        return Object.values(item).some(v => v !== null && v !== undefined && String(v).trim() !== "");
-                    }
-                    return false;
-                });
+            if (pa) {
+                return pa;
             }
-            return [];
+            if (en) {
+                return en;
+            }
+            return fallbackVal;
+        }
+
+        function updateScoreboardNames() {
+            const d = window.currentData;
+            if (!d) return;
+            const showEn = !!slotState["badge-ticker"].useEn;
+            document.getElementById('nA').innerText = resolveTeamName(d.nameA, d.nameA_pa, "ਟੀਮ 1", showEn);
+            document.getElementById('nB').innerText = resolveTeamName(d.nameB, d.nameB_pa, "ਟੀਮ 2", showEn);
         }
 
         function formatMatchString(m, index, isEnglishMode) {
@@ -801,7 +822,7 @@
             }
 
             // =====================================================
-            // ROW 3 (LOWER BLUE BAR): Match List + Row 3 / Contact (NO Team List)
+            // ROW 3 (LOWER BLUE BAR): Match List (ONLY when present) + Row 3 / Contact
             // =====================================================
             const r3En = (data.row3Txt || "").trim();
             const r3Pa = (data.row3Txt_pa || r3En).trim();
@@ -809,17 +830,20 @@
                 ? String(data.contactUs || data.row6Txt).trim()
                 : "MANPREET MUDKI • +91 8699640061 / 9115426711";
 
-            rawMatches.forEach((m, idx) => {
-                lowerItems.push({
-                    id: "r3-match:" + String(m).trim() + ":" + idx,
-                    pa: `📋 ਮੈਚ: ${formatMatchString(m, idx, false)}`,
-                    en: `📋 MATCH: ${formatMatchString(m, idx, true)}`
+            // Only render match list items if nextMatches actually has non-empty entries
+            if (rawMatches.length > 0) {
+                rawMatches.forEach((m, idx) => {
+                    const cleanMatch = String(m).trim();
+                    if (!cleanMatch) return;
+                    lowerItems.push({
+                        id: "r3-match:" + cleanMatch + ":" + idx,
+                        pa: `📋 ਮੈਚ: ${formatMatchString(cleanMatch, idx, false)}`,
+                        en: `📋 MATCH: ${formatMatchString(cleanMatch, idx, true)}`
+                    });
                 });
-            });
-
-            if (rawMatches.length === 0 && (hasValue(data.row5Txt) || hasValue(data.row5Txt_pa))) {
+            } else if (hasValue(data.row5Txt) || hasValue(data.row5Txt_pa)) {
                 const mRawPa = translateToPunjabi(data.row5Txt_pa || data.row5Txt);
-                const mRawEn = data.row5Txt || data.row5Txt_pa;
+                const mRawEn = String(data.row5Txt || data.row5Txt_pa).trim();
                 lowerItems.push({
                     id: "r3-row5:" + (mRawEn || mRawPa),
                     pa: `📋 ਮੈਚ ਲਿਸਟ: ${mRawPa}`,
@@ -854,35 +878,43 @@
             const st = slotState[slotId];
             if (!st) return;
 
-            const oldItems = st.items;
-            const currentItem = oldItems.length > 0 ? oldItems[st.cursor % oldItems.length] : null;
+            const prevItems = st.items;
+            const prevItem = prevItems.length > 0 ? prevItems[st.cursor % prevItems.length] : null;
 
-            st.items = newItems;
+            // Replace items completely so deleted/cleared items never linger
+            st.items = Array.isArray(newItems) ? newItems : [];
 
-            if (newItems.length === 0) {
+            if (st.items.length === 0) {
                 st.cursor = 0;
+                st.useEn = false;
                 st.activeKey = "";
                 if (st.timer) {
                     clearTimeout(st.timer);
                     st.timer = null;
                 }
                 const el = document.getElementById(slotId);
-                if (el) el.innerHTML = "";
+                if (el) {
+                    el.className = "anim-wrap";
+                    el.innerHTML = "";
+                }
                 return;
             }
 
-            if (currentItem) {
-                const idxById = newItems.findIndex(x => x.id === currentItem.id);
+            if (prevItem) {
+                const idxById = st.items.findIndex(x => x.id === prevItem.id);
                 if (idxById !== -1) {
                     st.cursor = idxById;
                 } else {
-                    st.cursor = st.cursor % newItems.length;
+                    // Active item was removed/cleared: reset cursor cleanly to start of updated list
+                    st.cursor = 0;
+                    st.useEn = false;
                 }
             } else {
                 st.cursor = 0;
+                st.useEn = false;
             }
 
-            const targetItem = newItems[st.cursor];
+            const targetItem = st.items[st.cursor % st.items.length];
             const desiredKey = `${targetItem.id}::${st.useEn ? "en" : "pa"}`;
 
             if (st.activeKey === desiredKey) {
@@ -997,6 +1029,8 @@
             document.getElementById('sB').innerText = data.scoreB ?? "0";
             document.getElementById('single-wm').innerText = data.watermarkTxt || "ਐੱਮ ਲਾਈਵ";
 
+            updateScoreboardNames();
+
             const grouped = buildSlotItems(data);
             syncSlotData("badge-ticker", grouped["badge-ticker"]);
             syncSlotData("gold-ticker", grouped["gold-ticker"]);
@@ -1004,11 +1038,7 @@
         });
 
         setInterval(() => {
-            const d = window.currentData;
-            if (!d) return;
-            const showEn = !!slotState["badge-ticker"].useEn;
-            document.getElementById('nA').innerText = (!showEn && d.nameA_pa) ? d.nameA_pa : (d.nameA || "ਟੀਮ 1");
-            document.getElementById('nB').innerText = (!showEn && d.nameB_pa) ? d.nameB_pa : (d.nameB || "ਟੀਮ 2");
+            updateScoreboardNames();
         }, 1500);
 
         const wm = document.getElementById('single-wm');
