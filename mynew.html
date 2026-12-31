@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="pa">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kabaddi Sports 1 - Skewed Broadcast Ticker & Clock</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@800&family=Bebas+Neue&family=Noto+Sans+Gurmukhi:wght@800;900&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            width: 1920px;
+            height: 1080px;
+            background: transparent;
+            font-family: 'Noto Sans Gurmukhi', 'Mukta', Arial, sans-serif;
+            overflow: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            user-select: none;
+            transform-origin: top left;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        #top-scoreboard-container {
+            position: absolute;
+            top: 14px;
+            left: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            transform-origin: top left;
+            z-index: 9999;
+            transition: opacity 0.35s ease;
+        }
+
+        #top-scoreboard-container.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #main-score-strip {
+            display: flex;
+            align-items: stretch;
+            height: 58px;
+            border-radius: 7px;
+            overflow: hidden;
+            border: 2px solid #ffd000;
+            transform: skewX(16deg);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75);
+        }
+
+        .unskew {
+            transform: skewX(-16deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .score-a {
+            background: linear-gradient(180deg, #ffe24a 0%, #f5b400 65%, #c98600 100%);
+            color: #090909;
+            font-size: 44px;
+            font-weight: 900;
+            padding: 0 28px;
+            font-family: 'Bebas Neue', sans-serif;
+        }
+
+        .team-a-panel {
+            background: linear-gradient(180deg, #1b78ff 0%, #0047cc 60%, #002773 100%);
+            color: #ffffff;
+            font-size: 29px;
+            font-weight: 800;
+            padding: 0 32px;
+            white-space: nowrap;
+            min-width: 140px;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+        }
+
+        .vs-divider {
+            width: 10px;
+            background: #090909;
+            border-left: 1.5px solid #ffd000;
+            border-right: 1.5px solid #ffd000;
+        }
+
+        .team-b-panel {
+            background: linear-gradient(180deg, #1b78ff 0%, #0047cc 60%, #002773 100%);
+            color: #ffffff;
+            font-size: 29px;
+            font-weight: 800;
+            padding: 0 32px;
+            white-space: nowrap;
+            min-width: 140px;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+        }
+
+        .score-b {
+            background: linear-gradient(180deg, #ffe24a 0%, #f5b400 65%, #c98600 100%);
+            color: #090909;
+            font-size: 44px;
+            font-weight: 900;
+            padding: 0 28px;
+            font-family: 'Bebas Neue', sans-serif;
+        }
+
+        #match-details-strip {
+            background: linear-gradient(90deg, #002b80 0%, #0055ff 50%, #002b80 100%);
+            color: #ffe24a;
+            font-size: 19px;
+            font-weight: 800;
+            padding: 4px 30px;
+            margin-top: 6px;
+            border-radius: 5px;
+            letter-spacing: 1.5px;
+            border: 1.5px solid #ffd000;
+            transform: skewX(16deg);
+            margin-left: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+        }
+
+        #match-details-strip.hidden {
+            display: none;
+        }
+
+        #logo-container {
+            position: absolute;
+            top: 24px;
+            right: 32px;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            transform-origin: top right;
+            transition: opacity 0.3s ease;
+            opacity: 1;
+        }
+
+        #logo-container.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #main-logo {
+            height: 72px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        #single-wm {
+            position: absolute;
+            left: 300px;
+            top: 300px;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 50px;
+            font-weight: bold;
+            color: #ffffff;
+            opacity: 0.45;
+            letter-spacing: 3px;
+            pointer-events: none;
+            z-index: 9990;
+        }
+
+        #ticker-wrap {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 1920px;
+            height: 144px;
+            z-index: 9998;
+            display: flex;
+            flex-direction: column;
+            filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.8));
+            transition: opacity 0.35s ease;
+        }
+
+        #ticker-wrap.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .upper-tier {
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex: 1.15;
+            min-height: 44px;
+            width: 100%;
+            z-index: 2;
+        }
+
+        .skewed-badge {
+            position: relative;
+            z-index: 3;
+            height: 100%;
+            min-width: 630px;
+            max-width: 780px;
+            background: linear-gradient(180deg, #1b78ff 0%, #0047cc 60%, #002773 100%);
+            border: 3px solid #ffe24a;
+            border-left: none;
+            transform: skewX(-24deg);
+            margin-left: -14px;
+            padding: 0 38px 0 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 4px 0 12px rgba(0, 0, 0, 0.6);
+        }
+
+        .skewed-badge.empty-badge {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .skewed-badge-unskew {
+            transform: skewX(24deg);
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: #ffffff;
+            font-size: 30px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+            white-space: nowrap;
+        }
+
+        .gold-track {
+            position: relative;
+            flex: 1;
+            height: 84%;
+            background: linear-gradient(180deg, #ffe600 0%, #f5c400 55%, #dca000 100%);
+            border-top: 3.5px solid #090909;
+            border-bottom: 3.5px solid #090909;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            margin-left: -26px;
+            padding-left: 34px;
+        }
+
+        .gold-track.empty-track {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .gold-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            color: #090909;
+            font-size: 28px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+        }
+
+        .lower-tier {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            flex: 1;
+            min-height: 36px;
+            margin-top: -3px;
+            background: linear-gradient(90deg, #001f66 0%, #0047cc 25%, #0066ff 55%, #003b99 85%, #001a54 100%);
+            border-top: 1.5px solid rgba(255, 226, 74, 0.55);
+            display: flex;
+            align-items: stretch;
+            overflow: hidden;
+        }
+
+        .lower-content {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            padding: 0 24px;
+            color: #ffffff;
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+        }
+
+        .clock-time-box {
+            flex: 0 0 245px;
+            height: 100%;
+            background: linear-gradient(180deg, #ffe24a 0%, #f5b400 65%, #c98600 100%);
+            color: #090909;
+            border-left: 3px solid #090909;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 0 14px;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            white-space: nowrap;
+        }
+
+        .clock-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #d90429;
+            box-shadow: 0 0 8px rgba(217, 4, 41, 0.85);
+            animation: clockPulse 1s infinite alternate;
+        }
+
+        @keyframes clockPulse {
+            from { opacity: 1; transform: scale(1); }
+            to { opacity: 0.35; transform: scale(0.8); }
+        }
+
+        .anim-wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .anim-center-in {
+            justify-content: center;
+            animation: tickerFadeSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes tickerFadeSlide {
+            0% { opacity: 0; transform: translateY(6px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .anim-wrap.marquee-mode {
+            justify-content: flex-start;
+        }
+
+        .anim-wrap.marquee-mode .ticker-text {
+            display: inline-block;
+            flex: 0 0 auto;
+            width: max-content;
+            white-space: nowrap;
+            will-change: transform;
+            animation: tickerMarquee var(--marquee-duration, 16s) linear infinite;
+        }
+
+        @keyframes tickerMarquee {
+            0% { transform: translateX(var(--start-x, 0px)); }
+            100% { transform: translateX(var(--end-x, -200px)); }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="logo-container" class="hidden">
+        <img id="main-logo" src="" alt="Logo">
+    </div>
+
+    <div id="single-wm"></div>
+
+    <div id="top-scoreboard-container">
+        <div id="main-score-strip">
+            <div class="score-a"><div class="unskew" id="sA">0</div></div>
+            <div class="team-a-panel"><div class="unskew" id="nA"></div></div>
+            <div class="vs-divider"><div class="unskew"></div></div>
+            <div class="team-b-panel"><div class="unskew" id="nB"></div></div>
+            <div class="score-b"><div class="unskew" id="sB">0</div></div>
+        </div>
+        <div id="match-details-strip" class="hidden">
+            <div class="unskew" id="match-round"></div>
+        </div>
+    </div>
+
+    <div id="ticker-wrap">
+        <div class="upper-tier">
+            <div class="skewed-badge empty-badge" id="badge-box">
+                <div class="skewed-badge-unskew">
+                    <div id="badge-ticker" class="anim-wrap"></div>
+                </div>
+            </div>
+
+            <div class="gold-track empty-track" id="gold-track-box">
+                <div class="gold-content">
+                    <div id="gold-ticker" class="anim-wrap"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lower-tier">
+            <div class="lower-content">
+                <div id="lower-ticker" class="anim-wrap"></div>
+            </div>
+            <div class="clock-time-box" id="row3-clock-box">
+                <span class="clock-dot"></span>
+                <span id="live-clock-text">12:00:00 AM</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function autoResizeOverlay() {
+            const baseWidth = 1920;
+            const baseHeight = 1080;
+            const scale = Math.min(window.innerWidth / baseWidth, window.innerHeight / baseHeight);
+            document.body.style.transform = `scale(${scale})`;
+            document.body.style.width = `${baseWidth}px`;
+            document.body.style.height = `${baseHeight}px`;
+        }
+
+        window.addEventListener('resize', autoResizeOverlay);
+        window.addEventListener('load', autoResizeOverlay);
+        autoResizeOverlay();
+
+        function updateLiveClock() {
+            const now = new Date();
+            const clockEl = document.getElementById("live-clock-text");
+            if (clockEl) {
+                clockEl.textContent = now.toLocaleTimeString("en-US", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true
+                });
+            }
+        }
+        updateLiveClock();
+        setInterval(updateLiveClock, 1000);
+
+        const firebaseConfig = {
+            databaseURL: "https://my-scorebord-default-rtdb.firebaseio.com/"
+        };
+        firebase.initializeApp(firebaseConfig);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const matchId = (urlParams.get('id') || 'defaultMatch').trim().toLowerCase();
+
+        const db = firebase.database().ref("matchData/" + matchId);
+        const userDb = firebase.database().ref("users/" + matchId);
+
+        userDb.on("value", (snap) => {
+            const user = snap.val();
+            if (user && user.expiryDate && Date.now() > new Date(user.expiryDate).getTime()) {
+                document.body.innerHTML = `
+                    <div style="width:100vw;height:100vh;display:flex;justify-content:center;align-items:center;background:black;color:white;font-size:50px;text-align:center;">
+                        🛑 ਪਲਾਨ ਖਤਮ ਹੋ ਗਿਆ ਹੈ<br>ਹੈਲਪ ਲਾਈਨ: ਮਨਪ੍ਰੀਤ ਮੁਦਕੀ<br>8699640061 / 9115426711
+                    </div>
+                `;
+            }
+        });
+
+        const clientLogos = {
+            "mudki1": "https://raw.githubusercontent.com/4kjunctionofficial-code/liveteam/main/KABADDI%20SPORTS%201%20Logo.png"
+        };
+
+        const rowElements = {
+            row1: { box: document.getElementById("badge-box"), track: document.getElementById("badge-ticker"), emptyClass: "empty-badge" },
+            row2: { box: document.getElementById("gold-track-box"), track: document.getElementById("gold-ticker"), emptyClass: "empty-track" },
+            row3: { box: null, track: document.getElementById("lower-ticker"), emptyClass: "" }
+        };
+
+        const lastRowState = {
+            row1: "",
+            row2: "",
+            row3: ""
+        };
+
+        function renderAdminRow(rowKey, rawText, shouldScroll, speedVal) {
+            const parts = rowElements[rowKey];
+            const text = rawText == null ? "" : String(rawText);
+            const cleanText = text.trim();
+            const speed = Number(speedVal);
+            const effectiveSpeed = Number.isFinite(speed) ? speed : (rowKey === "row1" ? 95 : rowKey === "row2" ? 115 : 105);
+            const scrollEnabled = shouldScroll !== false && effectiveSpeed > 0;
+
+            if (parts.box) {
+                parts.box.classList.toggle(parts.emptyClass, cleanText.length === 0);
+            }
+
+            const el = parts.track;
+            if (!el) return;
+
+            const stateSig = `${text}__${scrollEnabled ? 1 : 0}__${effectiveSpeed}`;
+            if (lastRowState[rowKey] === stateSig) return;
+            lastRowState[rowKey] = stateSig;
+
+            el.className = "anim-wrap";
+            el.innerHTML = "";
+            el.style.removeProperty("--marquee-duration");
+            el.style.removeProperty("--start-x");
+            el.style.removeProperty("--end-x");
+
+            if (!cleanText) return;
+
+            const span = document.createElement("span");
+            span.className = "ticker-text";
+            span.textContent = text;
+            el.appendChild(span);
+
+            requestAnimationFrame(() => {
+                const boxWidth = el.clientWidth;
+                const textWidth = span.scrollWidth;
+
+                if (scrollEnabled && textWidth > 0) {
+                    const startX = Math.max(boxWidth, 40);
+                    const endX = -(textWidth + 32);
+                    const distance = Math.abs(endX - startX);
+                    const duration = Math.max(4, distance / effectiveSpeed);
+
+                    el.classList.add("marquee-mode");
+                    el.style.setProperty("--start-x", `${startX}px`);
+                    el.style.setProperty("--end-x", `${endX}px`);
+                    el.style.setProperty("--marquee-duration", `${duration}s`);
+                    span.style.animation = "none";
+                    void span.offsetWidth;
+                    span.style.animation = `tickerMarquee ${duration}s linear infinite`;
+                } else {
+                    el.classList.add("anim-center-in");
+                }
+            });
+        }
+
+        function applyPositions(data) {
+            const sb = document.getElementById("top-scoreboard-container");
+            const sbTop = data.sbTop !== undefined ? Number(data.sbTop) : 14;
+            const sbLeft = data.sbLeft !== undefined ? Number(data.sbLeft) : 40;
+            const sbScale = data.sbScale !== undefined ? Number(data.sbScale) : 100;
+            sb.style.top = `${sbTop}px`;
+            sb.style.left = `${sbLeft}px`;
+            sb.style.transform = `scale(${sbScale / 100})`;
+
+            const logoCont = document.getElementById("logo-container");
+            const logoSize = data.logoSize !== undefined ? Number(data.logoSize) : 100;
+            const logoTop = data.logoTop !== undefined ? Number(data.logoTop) : 24;
+            const logoRight = data.logoRight !== undefined ? Number(data.logoRight) : 32;
+            logoCont.style.top = `${logoTop}px`;
+            logoCont.style.right = `${logoRight}px`;
+            logoCont.style.transform = `scale(${logoSize / 100})`;
+
+            const tickerWrap = document.getElementById("ticker-wrap");
+            const tickerHeight = data.tickerHeight !== undefined ? Number(data.tickerHeight) : 144;
+            const tickerBottom = data.tickerBottom !== undefined ? Number(data.tickerBottom) : 0;
+            tickerWrap.style.height = `${tickerHeight}px`;
+            tickerWrap.style.bottom = `${tickerBottom}px`;
+        }
+
+        db.on("value", (snap) => {
+            const data = snap.val() || {};
+
+            applyPositions(data);
+
+            const logoCont = document.getElementById("logo-container");
+            if (clientLogos[matchId] && data.logoVisible !== false) {
+                document.getElementById("main-logo").src = clientLogos[matchId];
+                logoCont.classList.remove("hidden");
+            } else {
+                logoCont.classList.add("hidden");
+            }
+
+            document.getElementById("top-scoreboard-container").classList.toggle("hidden", data.scoreVisible === false);
+            document.getElementById("ticker-wrap").classList.toggle("hidden", data.tickerVisible === false);
+
+            const roundText = data.round == null ? "" : String(data.round);
+            const detailsStrip = document.getElementById("match-details-strip");
+            if (roundText.trim() === "") {
+                detailsStrip.classList.add("hidden");
+            } else {
+                detailsStrip.classList.remove("hidden");
+                document.getElementById("match-round").textContent = roundText;
+            }
+
+            document.getElementById("sA").textContent = data.scoreA ?? "0";
+            document.getElementById("sB").textContent = data.scoreB ?? "0";
+            document.getElementById("nA").textContent = data.nameA == null ? "" : String(data.nameA);
+            document.getElementById("nB").textContent = data.nameB == null ? "" : String(data.nameB);
+
+            const wmEl = document.getElementById("single-wm");
+            const wmText = data.watermarkTxt == null ? "" : String(data.watermarkTxt);
+            wmEl.textContent = wmText;
+            wmEl.style.display = wmText.trim() === "" ? "none" : "block";
+
+            renderAdminRow("row1", data.row1Txt, data.scrollRow1 !== false, data.speedRow1);
+            renderAdminRow("row2", data.row2Txt, data.scrollRow2 !== false, data.speedRow2);
+            renderAdminRow("row3", data.row3Txt, data.scrollRow3 !== false, data.speedRow3);
+        });
+
+        const wm = document.getElementById("single-wm");
+        let x = 200, y = 200, dx = 1.8, dy = 1.4;
+        function animateWatermark() {
+            const maxX = 1920 - wm.offsetWidth - 50;
+            const maxY = 850 - wm.offsetHeight;
+            x += dx;
+            y += dy;
+            if (x <= 50 || x >= maxX) dx *= -1;
+            if (y <= 120 || y >= maxY) dy *= -1;
+            wm.style.left = x + "px";
+            wm.style.top = y + "px";
+            requestAnimationFrame(animateWatermark);
+        }
+        animateWatermark();
+    </script>
+</body>
+</html>
